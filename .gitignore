@@ -1,0 +1,24 @@
+# .NET build outputs
+bin/
+obj/
+publish/
+out/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+
+# NuGet
+*.nupkg
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Binary fonts (obtain separately due to licensing)
+fonts/
