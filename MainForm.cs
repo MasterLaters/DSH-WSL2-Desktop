@@ -8,15 +8,19 @@ namespace DeepseekHarness;
 
 public class MainForm : Form
 {
-    private const string TargetUrl = "http://127.0.0.1:3080";
-    private const string WslDistro = "Ubuntu-26.04";
+    private const string DefaultTargetUrl = "http://127.0.0.1:3080";
     private const string FontHost = "harness.fonts";
 
+    private readonly AppConfig _config;
     private WebView2? _webView;
     private readonly Label _status;
 
     public MainForm()
     {
+        _config = AppConfig.Load(AppContext.BaseDirectory);
+        if (string.IsNullOrWhiteSpace(_config.TargetUrl))
+            _config.TargetUrl = DefaultTargetUrl;
+
         Text = "Deepseek Harness";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1400, 900);
@@ -54,8 +58,7 @@ public class MainForm : Form
             var psi = new ProcessStartInfo
             {
                 FileName = "wsl.exe",
-                Arguments = $"-d {WslDistro} -- bash -lc " +
-                    "\"systemctl start dsh-web >/dev/null 2>&1 || (nohup dsh web >/dev/null 2>&1 &)\"",
+                Arguments = BuildWslStartCommand(),
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
@@ -74,15 +77,28 @@ public class MainForm : Form
             if (IsPortOpen()) return;
             _status.Text = $"正在等待 DSH Web 启动... ({i}s)";
         }
-        _status.Text = "警告: 90 秒内未能检测到 DSH Web (127.0.0.1:3080)，仍将尝试打开页面。";
+        _status.Text = $"警告: 90 秒内未能检测到 DSH Web ({_config.TargetUrl})，仍将尝试打开页面。";
     }
 
-    private static bool IsPortOpen()
+    // 生成 wsl.exe 启动命令；若配置了发行版名则加 -d 参数
+    private string BuildWslStartCommand()
+    {
+        var distroArg = string.IsNullOrWhiteSpace(_config.WslDistro)
+            ? ""
+            : $"-d {_config.WslDistro} ";
+        return $"{distroArg}-- bash -lc " +
+            "\"systemctl start dsh-web >/dev/null 2>&1 || (nohup dsh web >/dev/null 2>&1 &)\"";
+    }
+
+    private bool IsPortOpen()
     {
         try
         {
+            var uri = new Uri(_config.TargetUrl);
+            var host = uri.Host == "localhost" ? "127.0.0.1" : uri.Host;
+            var port = uri.Port;
             using var client = new TcpClient();
-            var task = client.ConnectAsync("127.0.0.1", 3080);
+            var task = client.ConnectAsync(host, port);
             return task.Wait(800) && client.Connected;
         }
         catch
@@ -149,7 +165,7 @@ public class MainForm : Form
         };
 
         _status.Visible = false;
-        core.Navigate(TargetUrl);
+        core.Navigate(_config.TargetUrl);
     }
 
     // ---------- 3. 鸿蒙字体注入脚本(只作用于本应用) ----------

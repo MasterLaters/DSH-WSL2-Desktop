@@ -22,3 +22,6 @@ Thumbs.db
 
 # Binary fonts (obtain separately due to licensing)
 fonts/
+
+# User-specific runtime config
+config.json
